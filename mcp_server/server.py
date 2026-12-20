@@ -4,9 +4,9 @@ from typing import Dict, Any, List, Optional
 
 class LMDproMCPServer:
     """
-    Sophisticated Model Context Protocol (MCP) Server for LMDpro agentic workflows.
-    Enables LLM agents to fetch, analyze, and construct academic-grade curricula, 
-    Bloom's Taxonomy assessments, and generate high-fidelity learning graphics.
+    Model Context Protocol (MCP) Server for LMDpro agentic workflows.
+    Enables agents to fetch, analyze, and construct academic curricula,
+    Bloom's Taxonomy assessments, and generate learning graphics.
     """
     def __init__(self):
         self.tools = {}
@@ -30,7 +30,7 @@ class LMDproMCPServer:
         self.register_tool(
             name="generate_curriculum",
             schema={
-                "description": "Generates structurally rigorous multi-tier eLearning curriculum mapped to academic levels.",
+                "description": "Generates multi-tier eLearning curriculum mapped to academic levels.",
                 "properties": {
                     "source_text": {"type": "string"},
                     "academic_level": {"type": "string", "default": "undergraduate"}
@@ -68,8 +68,8 @@ class LMDproMCPServer:
                     },
                     {
                         "unit": 2,
-                        "title": "Advanced Multi-Agent Cognitive Scaffolding",
-                        "objectives": ["Synthesize interaction dynamics", "Construct optimized execution pipelines"]
+                        "title": "Multi-Agent Cognitive Scaffolding",
+                        "objectives": ["Synthesize interaction dynamics", "Construct execution pipelines"]
                     }
                 ]
             }
@@ -86,4 +86,4 @@ class LMDproMCPServer:
 
 if __name__ == '__main__':
     server = LMDproMCPServer()
-    print("LMDpro Robust MCP Server is fully operational.")
+    print("LMDpro MCP Server is operational.")

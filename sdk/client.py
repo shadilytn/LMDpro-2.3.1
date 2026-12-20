@@ -3,7 +3,7 @@ from typing import Dict, Any, Optional
 
 class LMDproClient:
     """
-    Enhanced Enterprise SDK to interface with LMDpro APIs and orchestrate educational materials production.
+    SDK to interface with LMDpro APIs and orchestrate educational materials production.
     """
     def __init__(self, api_key: str, base_url: str = "https://LMDpro.app/api/v1", custom_headers: Optional[Dict[str, str]] = None):
         self.api_key = api_key
