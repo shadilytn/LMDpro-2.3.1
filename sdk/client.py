@@ -2,16 +2,18 @@ import requests
 from typing import Dict, Any, Optional
 
 class LMDproClient:
-    """"""
+    """
     Python SDK to interface with LMDpro APIs and orchestrate educational materials production.
-    """"""
-    def __init__(self, api_key: str, base_url: str = "https://LMDpro.app/api/v1"):
+    """
+    def __init__(self, api_key: str, base_url: str = "https://LMDpro.app/api/v1", custom_headers: Optional[Dict[str, str]] = None):
         self.api_key = api_key
         self.base_url = base_url
         self.headers = {
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json"
         }
+        if custom_headers:
+            self.headers.update(custom_headers)
 
     def create_course_asset(self, raw_markdown: str, output_format: str = "assessment") -> Dict[str, Any]:
         payload = {
