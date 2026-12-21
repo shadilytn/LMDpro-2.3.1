@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from lmdpro_engine import __version__
+from lmdpro_engine.blog_engine import export_blog_catalog_from_db
 from lmdpro_engine.connectors import (
     connector_registry_status,
     fetch_web_markdown,
@@ -230,6 +231,11 @@ def api_deep_research(req: DeepResearchRequest) -> Dict[str, Any]:
         limit=req.limit,
         extra_urls=req.extra_urls,
     )
+
+
+@app.get("/v1/blog/export")
+def api_blog_export(limit: int = 60) -> Dict[str, Any]:
+    return export_blog_catalog_from_db(db=db, limit=min(max(1, limit), 200))
 
 
 @app.post("/mcp")

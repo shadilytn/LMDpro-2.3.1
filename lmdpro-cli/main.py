@@ -85,6 +85,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_res = sub.add_parser("research-lms", help="Autonomously index & research the 20 preset open-source LMS platforms")
     p_res.add_argument("--live", action="store_true", help="Attempt live HTTP crawl of each preset homepage")
     p_res.add_argument("--limit", type=int, default=20)
+    p_blog = sub.add_parser("export-blog", help="Export SEO-optimized blog post JSON packages from the open-source DB")
+    p_blog.add_argument("--limit", type=int, default=60)
 
     args = parser.parse_args(argv)
     client = LMDproClient(api_key=args.api_key, base_url=args.api_url)
@@ -148,6 +150,10 @@ def main(argv: Optional[list[str]] = None) -> int:
     if args.command == "research-lms":
         from lmdpro_engine.deep_crawler import run_autonomous_lms_research
         print(json.dumps(run_autonomous_lms_research(db=client.db, router=client.router, live_crawl=args.live, limit=args.limit), indent=2, ensure_ascii=False))
+        return 0
+    if args.command == "export-blog":
+        from lmdpro_engine.blog_engine import export_blog_catalog_from_db
+        print(json.dumps(export_blog_catalog_from_db(db=client.db, limit=args.limit), indent=2, ensure_ascii=False))
         return 0
     return 1
 

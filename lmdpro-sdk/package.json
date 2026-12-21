@@ -1,0 +1,12 @@
+{
+  "name": "@lmdpro/sdk",
+  "version": "2.5.0",
+  "description": "TypeScript/Node.js SDK for LMDpro REST API, Free Agentic AI Router, MCP HTTP gateway, and skills.sh registry.",
+  "main": "index.ts",
+  "types": "index.ts",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/shadilytn/LMDpro-2.3.1.git"
+  }
+}
