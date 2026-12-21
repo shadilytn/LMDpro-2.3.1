@@ -20,6 +20,13 @@ import {
   LMDPRO_SKILLS_REGISTRY,
   buildDeterministicCoursePackage,
 } from "./src/services/backend/elearningStandards";
+import {
+  createDeveloperApiKey,
+  listDeveloperApiKeys,
+  revokeDeveloperApiKey,
+  verifyDeveloperApiKey,
+  type DevTokenScope,
+} from "./src/services/backend/apiKeyManager";
 
 dotenv.config();
 
@@ -520,6 +527,57 @@ app.get("/api/standards/frameworks", (_req, res) => {
     academicTiers: ACADEMIC_TIERS,
     benchmarkPlatforms: BENCHMARK_PLATFORMS,
   });
+});
+
+// ================= DEVELOPER API KEYS & SCOPED TOKENS (LMDpro-2.3.2) ================= //
+app.get("/api/dev/keys", (_req, res) => {
+  res.json({
+    status: "ok",
+    keys: listDeveloperApiKeys(),
+    availableScopes: ["courses:read", "courses:write", "courses:publish", "agentic:run", "mcp:invoke", "admin:*"],
+  });
+});
+
+app.post("/api/dev/keys", (req, res) => {
+  const { name, scopes, expiresInDays, rateLimitPerMinute } = req.body || {};
+  if (!name || typeof name !== "string") {
+    return res.status(400).json({ error: "Field 'name' (string) is required." });
+  }
+  const created = createDeveloperApiKey({
+    name,
+    scopes: Array.isArray(scopes) ? (scopes as DevTokenScope[]) : undefined,
+    expiresInDays: typeof expiresInDays === "number" ? expiresInDays : 90,
+    rateLimitPerMinute: typeof rateLimitPerMinute === "number" ? rateLimitPerMinute : 60,
+  });
+  return res.status(201).json({
+    status: "created",
+    warning: "Copy this token now. It is SHA-256 hashed at rest and will not be shown again.",
+    token: created.token,
+    key: created.record,
+  });
+});
+
+app.post("/api/dev/keys/verify", (req, res) => {
+  const { token, scope } = req.body || {};
+  const check = verifyDeveloperApiKey(String(token || ""), scope as DevTokenScope | undefined);
+  if (!check.ok) {
+    return res.status(check.status).json({ valid: false, error: check.error });
+  }
+  return res.json({
+    valid: true,
+    id: check.key.id,
+    name: check.key.name,
+    scopes: check.key.scopes,
+    requestCount: check.key.requestCount,
+  });
+});
+
+app.delete("/api/dev/keys/:id", (req, res) => {
+  const revoked = revokeDeveloperApiKey(req.params.id);
+  if (!revoked) {
+    return res.status(404).json({ error: "Key not found or already revoked." });
+  }
+  return res.json({ status: "revoked", id: req.params.id });
 });
 
 // Google Colab SSH Tunnel & Proxy Status Endpoint

@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lmdpro-elearning-mcp"
+version = "2.4.0"
+description = "Open-source MCP server, CLI, Python SDK, FastAPI REST API, skills.sh library, and free multi-provider agentic AI eLearning engine."
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+dependencies = [
+    "httpx>=0.27",
+    "fastapi>=0.115",
+    "pydantic>=2.7",
+    "uvicorn>=0.30",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+lmdpro = "cli.main:main"
+lmdpro-mcp = "mcp_server.server:LMDproMCPServer"
+
+[tool.setuptools.packages.find]
+include = ["lmdpro_engine*", "mcp_server*", "cli*", "sdk*", "api*"]

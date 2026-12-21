@@ -1,0 +1,387 @@
+"""Model Context Protocol (MCP) JSON-RPC 2.0 Server for LMDpro.
+
+Supports standard stdio transport (Claude Code, Gemini CLI, Cursor, Windsurf, VS Code)
+as well as programmatic invocation from the FastAPI HTTP `/mcp` endpoint.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from typing import Any, Callable, Dict, List, Optional
+
+from lmdpro_engine import __version__
+from lmdpro_engine.odoo_connector import OdooELearningConnector
+from lmdpro_engine.pedagogy import (
+    analyze_source_material,
+    generate_assessment,
+    generate_explainer_diagram,
+    generate_skill_path,
+    generate_tiered_curriculum,
+    run_agentic_automation,
+)
+from lmdpro_engine.providers import FreeAgenticAIRouter
+from lmdpro_engine.skills_loader import get_skill, list_skills
+
+
+class LMDproMCPServer:
+    """Standards-compliant MCP server exposing LMDpro's eLearning automation tools."""
+
+    PROTOCOL_VERSION = "2024-11-05"
+
+    def __init__(self, router: Optional[FreeAgenticAIRouter] = None):
+        self.router = router or FreeAgenticAIRouter()
+        self.odoo = OdooELearningConnector()
+        self.tools: Dict[str, Dict[str, Any]] = {}
+        self._register_default_tools()
+
+    def register_tool(
+        self,
+        name: str,
+        description: str,
+        input_schema: Dict[str, Any],
+        handler: Callable[[Dict[str, Any]], Dict[str, Any]],
+    ) -> None:
+        self.tools[name] = {
+            "name": name,
+            "description": description,
+            "inputSchema": input_schema,
+            "handler": handler,
+        }
+
+    def _register_default_tools(self) -> None:
+        self.register_tool(
+            name="analyze_source_material",
+            description="Analyze raw educational text/markdown for word count, academic tier, reading time, RTL Arabic detection, key concepts, and Bloom's Taxonomy alignment.",
+            input_schema={
+                "type": "object",
+                "properties": {"source_text": {"type": "string", "description": "Raw Markdown or prose content."}},
+                "required": ["source_text"],
+            },
+            handler=lambda args: analyze_source_material(args.get("source_text", "")),
+        )
+        self.register_tool(
+            name="generate_tiered_curriculum",
+            description="Generate a Levels 1–5 tiered academic curriculum inspired by Coursera, edX, Microsoft Learn, and Google Skills Boost (uses free agentic AI router with local fallback).",
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "source_text": {"type": "string"},
+                    "academic_level": {"type": "string", "default": "all-tiers"},
+                    "major": {"type": "string", "default": "General"},
+                },
+                "required": ["source_text"],
+            },
+            handler=lambda args: generate_tiered_curriculum(
+                args.get("source_text", ""),
+                academic_level=args.get("academic_level", "all-tiers"),
+                major=args.get("major", "General"),
+                router=self.router,
+            ),
+        )
+        self.register_tool(
+            name="generate_assessment",
+            description="Generate Bloom's-Taxonomy mapped formative quiz questions and a 3-tier grading rubric grounded in course material.",
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "source_text": {"type": "string"},
+                    "num_questions": {"type": "integer", "default": 5},
+                    "bloom_levels": {"type": "array", "items": {"type": "string"}},
+                },
+                "required": ["source_text"],
+            },
+            handler=lambda args: generate_assessment(
+                args.get("source_text", ""),
+                num_questions=int(args.get("num_questions", 5)),
+                bloom_levels=args.get("bloom_levels"),
+                router=self.router,
+            ),
+        )
+        self.register_tool(
+            name="generate_explainer_diagram",
+            description="Generate Mermaid.js learning path, concept map, or sequence explainer diagrams for programmatic SVG rendering.",
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "topic": {"type": "string"},
+                    "diagram_type": {
+                        "type": "string",
+                        "enum": ["learning_path", "concept_map", "sequence"],
+                        "default": "learning_path",
+                    },
+                    "steps": {"type": "array", "items": {"type": "string"}},
+                },
+                "required": ["topic"],
+            },
+            handler=lambda args: generate_explainer_diagram(
+                args.get("topic", "LMDpro Track"),
+                diagram_type=args.get("diagram_type", "learning_path"),
+                steps=args.get("steps"),
+            ),
+        )
+        self.register_tool(
+            name="generate_skill_path",
+            description="Generate a role-based skill path with XP, estimated hours, and tiered micro-credentials (Microsoft Learn / Google Skills Boost style).",
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "role_goal": {"type": "string"},
+                    "current_level": {"type": "integer", "default": 1, "minimum": 1, "maximum": 5},
+                },
+                "required": ["role_goal"],
+            },
+            handler=lambda args: generate_skill_path(
+                args.get("role_goal", "AI Solutions Architect"),
+                current_level=int(args.get("current_level", 1)),
+            ),
+        )
+        self.register_tool(
+            name="agentic_automate",
+            description="Run the autonomous multi-step eLearning pipeline: Analyze -> Curriculum -> Assessment -> Mermaid Diagram -> Skill Path -> QA Bloom Audit.",
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "source_text": {"type": "string"},
+                    "major": {"type": "string", "default": "AI & Data Science"},
+                    "goal": {"type": "string", "default": "Build a complete tiered course package"},
+                },
+                "required": ["source_text"],
+            },
+            handler=lambda args: run_agentic_automation(
+                args.get("source_text", ""),
+                major=args.get("major", "AI & Data Science"),
+                goal=args.get("goal", "Build a complete tiered course package"),
+                router=self.router,
+            ),
+        )
+        self.register_tool(
+            name="list_skills",
+            description="List all skills.sh-compatible Agent Skills bundled in LMDpro.",
+            input_schema={"type": "object", "properties": {}},
+            handler=lambda _args: {"status": "success", "skills": list_skills()},
+        )
+        self.register_tool(
+            name="get_skill",
+            description="Load full SKILL.md instructions for a named LMDpro agent skill (progressive disclosure).",
+            input_schema={
+                "type": "object",
+                "properties": {"name": {"type": "string"}},
+                "required": ["name"],
+            },
+            handler=lambda args: get_skill(args.get("name", ""))
+            or {"error": f"Skill '{args.get('name')}' not found"},
+        )
+        self.register_tool(
+            name="provider_status",
+            description="Inspect configured free/open-source agentic AI providers (Groq, Gemini, OpenRouter, Cloudflare Workers AI, Ollama).",
+            input_schema={"type": "object", "properties": {}},
+            handler=lambda _args: {
+                "status": "success",
+                "preferred_order": self.router.preferred_order,
+                "providers": self.router.available_providers(),
+                "odoo_configured": self.odoo.configured,
+            },
+        )
+        self.register_tool(
+            name="odoo_list_courses",
+            description="List courses from a connected Odoo 19 Website Slides instance (requires ODOO_URL and ODOO_API_KEY env vars).",
+            input_schema={
+                "type": "object",
+                "properties": {"published_only": {"type": "boolean", "default": True}},
+            },
+            handler=lambda args: (
+                {"status": "success", "courses": self.odoo.list_courses(published_only=args.get("published_only", True))}
+                if self.odoo.configured
+                else {"error": "Odoo connector not configured. Set ODOO_URL and ODOO_API_KEY."}
+            ),
+        )
+
+    def execute_tool(self, tool_name: str, args: Dict[str, Any]) -> str:
+        if tool_name not in self.tools:
+            return json.dumps({"error": f"Tool '{tool_name}' not registered in MCP catalog."}, indent=2)
+        try:
+            return json.dumps(self.tools[tool_name]["handler"](args), indent=2, ensure_ascii=False)
+        except Exception as exc:
+            return json.dumps({"error": str(exc)}, indent=2)
+
+    def handle_jsonrpc(self, request: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        req_id = request.get("id")
+        method = request.get("method", "")
+        params = request.get("params") or {}
+
+        if method == "notifications/initialized":
+            return None
+
+        if method == "initialize":
+            return {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "result": {
+                    "protocolVersion": self.PROTOCOL_VERSION,
+                    "capabilities": {"tools": {}, "resources": {}, "prompts": {}},
+                    "serverInfo": {"name": "lmdpro-elearning-mcp", "version": __version__},
+                },
+            }
+
+        if method == "tools/list":
+            tools_list: List[Dict[str, Any]] = [
+                {
+                    "name": t["name"],
+                    "description": t["description"],
+                    "inputSchema": t["inputSchema"],
+                }
+                for t in self.tools.values()
+            ]
+            return {"jsonrpc": "2.0", "id": req_id, "result": {"tools": tools_list}}
+
+        if method == "tools/call":
+            tool_name = params.get("name", "")
+            arguments = params.get("arguments") or {}
+            if tool_name not in self.tools:
+                return {
+                    "jsonrpc": "2.0",
+                    "id": req_id,
+                    "error": {"code": -32602, "message": f"Unknown tool: {tool_name}"},
+                }
+            try:
+                result = self.tools[tool_name]["handler"](arguments)
+                return {
+                    "jsonrpc": "2.0",
+                    "id": req_id,
+                    "result": {
+                        "content": [
+                            {"type": "text", "text": json.dumps(result, indent=2, ensure_ascii=False)}
+                        ],
+                        "isError": bool(isinstance(result, dict) and "error" in result),
+                    },
+                }
+            except Exception as exc:
+                return {
+                    "jsonrpc": "2.0",
+                    "id": req_id,
+                    "result": {
+                        "content": [{"type": "text", "text": json.dumps({"error": str(exc)})}],
+                        "isError": True,
+                    },
+                }
+
+        if method == "resources/list":
+            skills = list_skills()
+            return {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "result": {
+                    "resources": [
+                        {
+                            "uri": f"lmdpro://skills/{s['name']}",
+                            "name": s["name"],
+                            "description": s["description"],
+                            "mimeType": "text/markdown",
+                        }
+                        for s in skills
+                    ]
+                },
+            }
+
+        if method == "resources/read":
+            uri = params.get("uri", "")
+            if uri.startswith("lmdpro://skills/"):
+                name = uri.split("lmdpro://skills/", 1)[1]
+                skill = get_skill(name)
+                if skill:
+                    return {
+                        "jsonrpc": "2.0",
+                        "id": req_id,
+                        "result": {
+                            "contents": [
+                                {"uri": uri, "mimeType": "text/markdown", "text": skill["raw"]}
+                            ]
+                        },
+                    }
+            return {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "error": {"code": -32002, "message": f"Resource not found: {uri}"},
+            }
+
+        if method == "prompts/list":
+            return {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "result": {
+                    "prompts": [
+                        {
+                            "name": "build_tiered_course",
+                            "description": "Design a Coursera/edX/MS Learn-aligned Levels 1–5 course from source content.",
+                            "arguments": [
+                                {"name": "topic", "required": True},
+                                {"name": "major", "required": False},
+                            ],
+                        }
+                    ]
+                },
+            }
+
+        if method == "prompts/get":
+            name = params.get("name", "")
+            pargs = params.get("arguments") or {}
+            if name == "build_tiered_course":
+                topic = pargs.get("topic", "Autonomous AI Systems")
+                major = pargs.get("major", "AI & Data Science")
+                return {
+                    "jsonrpc": "2.0",
+                    "id": req_id,
+                    "result": {
+                        "messages": [
+                            {
+                                "role": "user",
+                                "content": {
+                                    "type": "text",
+                                    "text": (
+                                        f"Use LMDpro's agentic_automate tool to transform '{topic}' into a complete "
+                                        f"Levels 1–5 tiered curriculum in {major}, complete with Bloom's-mapped "
+                                        "assessments, grading rubric, Mermaid diagram, and micro-credential badges."
+                                    ),
+                                },
+                            }
+                        ]
+                    },
+                }
+            return {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "error": {"code": -32602, "message": f"Unknown prompt: {name}"},
+            }
+
+        return {
+            "jsonrpc": "2.0",
+            "id": req_id,
+            "error": {"code": -32601, "message": f"Method not found: {method}"},
+        }
+
+    def serve_stdio(self) -> None:
+        """Run the MCP JSON-RPC 2.0 server over stdin/stdout."""
+        for line in sys.stdin:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                req = json.loads(line)
+            except json.JSONDecodeError as exc:
+                err = {
+                    "jsonrpc": "2.0",
+                    "id": None,
+                    "error": {"code": -32700, "message": f"Parse error: {exc}"},
+                }
+                sys.stdout.write(json.dumps(err) + "\n")
+                sys.stdout.flush()
+                continue
+            resp = self.handle_jsonrpc(req)
+            if resp is not None:
+                sys.stdout.write(json.dumps(resp, ensure_ascii=False) + "\n")
+                sys.stdout.flush()
+
+
+if __name__ == "__main__":
+    LMDproMCPServer().serve_stdio()

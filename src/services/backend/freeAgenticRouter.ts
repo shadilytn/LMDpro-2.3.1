@@ -37,9 +37,11 @@ export interface AgenticGenerateResult {
 }
 
 const OPENROUTER_FREE_CHAIN = [
-  "meta-llama/llama-3.3-70b-instruct:free",
-  "google/gemma-3-27b-it:free",
-  "mistralai/mistral-small-3.1-24b-instruct:free",
+  "openrouter/free",
+  "google/gemma-4-31b-it:free",
+  "google/gemma-4-26b-a4b-it:free",
+  "nvidia/nemotron-3.5-lightning:free",
+  "z-ai/glm-5.3:free",
 ];
 
 function getPreferredOrder(): ProviderId[] {

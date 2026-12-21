@@ -1,0 +1,143 @@
+"""Typed Python SDK for LMDpro (local engine, REST API, and Odoo 19 JSON-2)."""
+
+from __future__ import annotations
+
+import os
+from typing import Any, Dict, List, Optional
+
+import httpx
+
+from lmdpro_engine.odoo_connector import OdooELearningConnector
+from lmdpro_engine.pedagogy import (
+    analyze_source_material,
+    generate_assessment,
+    generate_explainer_diagram,
+    generate_skill_path,
+    generate_tiered_curriculum,
+    run_agentic_automation,
+)
+from lmdpro_engine.providers import FreeAgenticAIRouter
+from lmdpro_engine.skills_loader import get_skill, list_skills
+
+
+class LMDproClient:
+    """Unified SDK to orchestrate LMDpro eLearning generation locally or via REST/Odoo APIs."""
+
+    def __init__(
+        self,
+        api_key: Optional[str] = None,
+        base_url: Optional[str] = None,
+        odoo_url: Optional[str] = None,
+        odoo_api_key: Optional[str] = None,
+        timeout: float = 30.0,
+    ):
+        self.api_key = api_key or os.getenv("LMDPRO_API_KEY", "")
+        self.base_url = (base_url or os.getenv("LMDPRO_API_URL", "")).rstrip("/")
+        self.timeout = timeout
+        self.router = FreeAgenticAIRouter(timeout=timeout)
+        self.odoo = OdooELearningConnector(odoo_url=odoo_url, api_key=odoo_api_key, timeout=timeout)
+
+    def _headers(self) -> Dict[str, str]:
+        headers = {"Content-Type": "application/json"}
+        if self.api_key:
+            headers["Authorization"] = f"Bearer {self.api_key}"
+        return headers
+
+    def _post(self, path: str, payload: Dict[str, Any]) -> Dict[str, Any]:
+        with httpx.Client(timeout=self.timeout) as client:
+            resp = client.post(f"{self.base_url}{path}", json=payload, headers=self._headers())
+            resp.raise_for_status()
+            return resp.json()
+
+    def analyze(self, source_text: str) -> Dict[str, Any]:
+        if self.base_url:
+            return self._post("/v1/analyze", {"source_text": source_text})
+        return analyze_source_material(source_text)
+
+    def build_curriculum(
+        self, source_text: str, academic_level: str = "all-tiers", major: str = "General"
+    ) -> Dict[str, Any]:
+        if self.base_url:
+            return self._post(
+                "/v1/curriculum",
+                {"source_text": source_text, "academic_level": academic_level, "major": major},
+            )
+        return generate_tiered_curriculum(
+            source_text, academic_level=academic_level, major=major, router=self.router
+        )
+
+    def build_assessment(
+        self,
+        source_text: str,
+        num_questions: int = 5,
+        bloom_levels: Optional[List[str]] = None,
+    ) -> Dict[str, Any]:
+        if self.base_url:
+            return self._post(
+                "/v1/assessments",
+                {
+                    "source_text": source_text,
+                    "num_questions": num_questions,
+                    "bloom_levels": bloom_levels,
+                },
+            )
+        return generate_assessment(
+            source_text, num_questions=num_questions, bloom_levels=bloom_levels, router=self.router
+        )
+
+    def build_diagram(
+        self, topic: str, diagram_type: str = "learning_path", steps: Optional[List[str]] = None
+    ) -> Dict[str, Any]:
+        if self.base_url:
+            return self._post(
+                "/v1/diagrams",
+                {"topic": topic, "diagram_type": diagram_type, "steps": steps},
+            )
+        return generate_explainer_diagram(topic, diagram_type=diagram_type, steps=steps)
+
+    def build_skill_path(self, role_goal: str, current_level: int = 1) -> Dict[str, Any]:
+        if self.base_url:
+            return self._post(
+                "/v1/skill-paths", {"role_goal": role_goal, "current_level": current_level}
+            )
+        return generate_skill_path(role_goal, current_level=current_level)
+
+    def automate(
+        self,
+        source_text: str,
+        major: str = "AI & Data Science",
+        goal: str = "Build a complete tiered course package",
+    ) -> Dict[str, Any]:
+        if self.base_url:
+            return self._post(
+                "/v1/automate", {"source_text": source_text, "major": major, "goal": goal}
+            )
+        return run_agentic_automation(source_text, major=major, goal=goal, router=self.router)
+
+    def list_skills(self) -> List[Dict[str, Any]]:
+        if self.base_url:
+            with httpx.Client(timeout=self.timeout) as client:
+                resp = client.get(f"{self.base_url}/v1/skills", headers=self._headers())
+                resp.raise_for_status()
+                return resp.json().get("skills", [])
+        return list_skills()
+
+    def get_skill(self, name: str) -> Optional[Dict[str, Any]]:
+        return get_skill(name)
+
+    def provider_status(self) -> Dict[str, Any]:
+        return {
+            "preferred_order": self.router.preferred_order,
+            "providers": self.router.available_providers(),
+            "odoo_configured": self.odoo.configured,
+        }
+
+    def create_course_asset(self, raw_markdown: str, output_format: str = "assessment") -> Dict[str, Any]:
+        """Backward-compatible helper from v1 SDK."""
+        if output_format == "curriculum":
+            return self.build_curriculum(raw_markdown)
+        if output_format == "diagram":
+            return self.build_diagram(raw_markdown[:60])
+        if output_format == "automate":
+            return self.automate(raw_markdown)
+        return self.build_assessment(raw_markdown)
