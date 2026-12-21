@@ -162,3 +162,21 @@ class LMDproClient:
         if output_format == "automate":
             return self.automate(raw_markdown)
         return self.build_assessment(raw_markdown)
+
+    def notebooklm_studio(self, title: str, sources: List[Dict[str, str]], persist: bool = True) -> Dict[str, Any]:
+        from lmdpro_engine.notebooklm_studio import generate_notebooklm_studio
+        if self.base_url:
+            return self._post("/v1/notebooklm/studio", {"title": title, "sources": sources, "persist": persist})
+        return generate_notebooklm_studio(title, sources, persist=persist, db=self.db, router=self.router)
+
+    def notebooklm_ask(self, question: str, sources: List[Dict[str, str]]) -> Dict[str, Any]:
+        from lmdpro_engine.notebooklm_studio import ask_notebook
+        if self.base_url:
+            return self._post("/v1/notebooklm/ask", {"question": question, "sources": sources})
+        return ask_notebook(question, sources, router=self.router)
+
+    def video_storyboard(self, title: str, source_text: str, target_seconds: int = 45) -> Dict[str, Any]:
+        from lmdpro_engine.video_explainer import generate_video_storyboard
+        if self.base_url:
+            return self._post("/v1/video/storyboard", {"title": title, "source_text": source_text, "target_seconds": target_seconds})
+        return generate_video_storyboard(title, source_text, target_seconds=target_seconds, router=self.router)

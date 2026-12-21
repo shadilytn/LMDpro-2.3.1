@@ -17,7 +17,9 @@ from lmdpro_engine.connectors import (
 )
 from lmdpro_engine.database import OpenSourceDatabase
 from lmdpro_engine.deep_crawler import OPEN_LMS_PRESETS, run_autonomous_lms_research
+from lmdpro_engine.notebooklm_studio import ask_notebook, generate_notebooklm_studio
 from lmdpro_engine.odoo_connector import OdooELearningConnector
+from lmdpro_engine.video_explainer import generate_video_storyboard, render_explainer_mp4
 from lmdpro_engine.pedagogy import (
     analyze_source_material,
     generate_assessment,
@@ -99,6 +101,27 @@ class DeepResearchRequest(BaseModel):
     live_crawl: bool = False
     limit: int = Field(20, ge=1, le=20)
     extra_urls: Optional[List[str]] = None
+
+
+class NotebookStudioRequest(BaseModel):
+    title: str = Field(..., min_length=1)
+    sources: List[Dict[str, str]] = Field(..., min_length=1)
+    persist: bool = True
+
+
+class NotebookAskRequest(BaseModel):
+    question: str = Field(..., min_length=1)
+    sources: List[Dict[str, str]] = Field(..., min_length=1)
+
+
+class VideoStoryboardRequest(BaseModel):
+    title: str = Field(..., min_length=1)
+    source_text: str = Field(..., min_length=1)
+    target_seconds: int = Field(45, ge=10, le=300)
+
+
+class VideoRenderRequest(VideoStoryboardRequest):
+    output_mp4: str = Field("exports/explainer.mp4", min_length=5)
 
 
 @app.get("/health")
@@ -236,6 +259,28 @@ def api_deep_research(req: DeepResearchRequest) -> Dict[str, Any]:
 @app.get("/v1/blog/export")
 def api_blog_export(limit: int = 60) -> Dict[str, Any]:
     return export_blog_catalog_from_db(db=db, limit=min(max(1, limit), 200))
+
+
+@app.post("/v1/notebooklm/studio")
+def api_notebooklm_studio(req: NotebookStudioRequest) -> Dict[str, Any]:
+    return generate_notebooklm_studio(req.title, req.sources, persist=req.persist, db=db, router=router)
+
+
+@app.post("/v1/notebooklm/ask")
+def api_notebooklm_ask(req: NotebookAskRequest) -> Dict[str, Any]:
+    return ask_notebook(req.question, req.sources, router=router)
+
+
+@app.post("/v1/video/storyboard")
+def api_video_storyboard(req: VideoStoryboardRequest) -> Dict[str, Any]:
+    return generate_video_storyboard(req.title, req.source_text, target_seconds=req.target_seconds, router=router)
+
+
+@app.post("/v1/video/render")
+def api_video_render(req: VideoRenderRequest) -> Dict[str, Any]:
+    sb = generate_video_storyboard(req.title, req.source_text, target_seconds=req.target_seconds, router=router)
+    vtt_path = req.output_mp4.rsplit(".", 1)[0] + ".vtt"
+    return render_explainer_mp4(sb, output_mp4_path=req.output_mp4, vtt_output_path=vtt_path)
 
 
 @app.post("/mcp")

@@ -87,6 +87,16 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_res.add_argument("--limit", type=int, default=20)
     p_blog = sub.add_parser("export-blog", help="Export SEO-optimized blog post JSON packages from the open-source DB")
     p_blog.add_argument("--limit", type=int, default=60)
+    p_nblm = sub.add_parser("notebooklm", help="Generate a NotebookLM-style Studio Pack (Nashmi & Petra dialogue, FAQ, Glossary)")
+    p_nblm.add_argument("--title", required=True)
+    p_nblm.add_argument("--file", "-f")
+    p_nblm.add_argument("--text", "-t")
+    p_vid = sub.add_parser("video-render", help="Render a real 1280x720 MP4 explainer video + WebVTT captions with ffmpeg")
+    p_vid.add_argument("--title", required=True)
+    p_vid.add_argument("--file", "-f")
+    p_vid.add_argument("--text", "-t")
+    p_vid.add_argument("--out", default="exports/lmdpro_explainer.mp4")
+    p_vid.add_argument("--seconds", type=int, default=30)
 
     args = parser.parse_args(argv)
     client = LMDproClient(api_key=args.api_key, base_url=args.api_url)
@@ -154,6 +164,18 @@ def main(argv: Optional[list[str]] = None) -> int:
     if args.command == "export-blog":
         from lmdpro_engine.blog_engine import export_blog_catalog_from_db
         print(json.dumps(export_blog_catalog_from_db(db=client.db, limit=args.limit), indent=2, ensure_ascii=False))
+        return 0
+    if args.command == "notebooklm":
+        from lmdpro_engine.notebooklm_studio import generate_notebooklm_studio
+        content = _read_source(args.file, args.text)
+        print(json.dumps(generate_notebooklm_studio(args.title, [{"title": args.title, "content": content}], db=client.db, router=client.router), indent=2, ensure_ascii=False))
+        return 0
+    if args.command == "video-render":
+        from lmdpro_engine.video_explainer import generate_video_storyboard, render_explainer_mp4
+        content = _read_source(args.file, args.text)
+        sb = generate_video_storyboard(args.title, content, target_seconds=args.seconds, router=client.router)
+        vtt = args.out.rsplit(".", 1)[0] + ".vtt"
+        print(json.dumps(render_explainer_mp4(sb, output_mp4_path=args.out, vtt_output_path=vtt), indent=2))
         return 0
     return 1
 

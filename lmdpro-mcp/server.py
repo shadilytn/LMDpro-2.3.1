@@ -19,7 +19,9 @@ from lmdpro_engine.connectors import (
 )
 from lmdpro_engine.database import OpenSourceDatabase
 from lmdpro_engine.deep_crawler import OPEN_LMS_PRESETS, run_autonomous_lms_research
+from lmdpro_engine.notebooklm_studio import ask_notebook, generate_notebooklm_studio
 from lmdpro_engine.odoo_connector import OdooELearningConnector
+from lmdpro_engine.video_explainer import generate_video_storyboard, render_explainer_mp4
 from lmdpro_engine.pedagogy import (
     analyze_source_material,
     generate_assessment,
@@ -308,6 +310,89 @@ class LMDproMCPServer:
                 live_crawl=bool(args.get("live_crawl", False)),
                 limit=int(args.get("limit", 20)),
                 extra_urls=args.get("extra_urls"),
+            ),
+        )
+        # NotebookLM-Style Studio & Video Explainer Engine
+        self.register_tool(
+            name="notebooklm_studio",
+            description="Generate a source-grounded NotebookLM-style Studio Pack: two-host Nashmi/Petra Audio Overview script, FAQ, Briefing Doc, Study Guide, Glossary, and inline [S#] citations saved to the open-source DB.",
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "title": {"type": "string"},
+                    "sources": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {"title": {"type": "string"}, "content": {"type": "string"}},
+                            "required": ["content"],
+                        },
+                    },
+                    "persist": {"type": "boolean", "default": True},
+                },
+                "required": ["title", "sources"],
+            },
+            handler=lambda args: generate_notebooklm_studio(
+                title=args.get("title", "LMDpro Notebook"),
+                sources=args.get("sources") or [],
+                persist=bool(args.get("persist", True)),
+                db=self.db,
+                router=self.router,
+            ),
+        )
+        self.register_tool(
+            name="notebooklm_ask",
+            description="Ask a question strictly grounded in provided notebook sources with inline [S#] citations.",
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "question": {"type": "string"},
+                    "sources": {"type": "array", "items": {"type": "object"}},
+                },
+                "required": ["question", "sources"],
+            },
+            handler=lambda args: ask_notebook(args.get("question", ""), args.get("sources") or [], router=self.router),
+        )
+        self.register_tool(
+            name="generate_video_explainer",
+            description="Generate a multi-scene Video Explainer Storyboard JSON and synchronized WebVTT (.vtt) captions from any educational content.",
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "title": {"type": "string"},
+                    "source_text": {"type": "string"},
+                    "target_seconds": {"type": "integer", "default": 45},
+                },
+                "required": ["title", "source_text"],
+            },
+            handler=lambda args: generate_video_storyboard(
+                title=args.get("title", "LMDpro Explainer"),
+                source_text=args.get("source_text", ""),
+                target_seconds=int(args.get("target_seconds", 45)),
+                router=self.router,
+            ),
+        )
+        self.register_tool(
+            name="render_explainer_video",
+            description="Render a real 1280x720 H.264 MP4 explainer video + WebVTT captions using Pillow and ffmpeg.",
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "title": {"type": "string"},
+                    "source_text": {"type": "string"},
+                    "output_mp4": {"type": "string"},
+                    "target_seconds": {"type": "integer", "default": 30},
+                },
+                "required": ["title", "source_text", "output_mp4"],
+            },
+            handler=lambda args: render_explainer_mp4(
+                generate_video_storyboard(
+                    title=args["title"],
+                    source_text=args["source_text"],
+                    target_seconds=int(args.get("target_seconds", 30)),
+                    router=self.router,
+                ),
+                output_mp4_path=args["output_mp4"],
             ),
         )
 

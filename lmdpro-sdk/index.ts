@@ -91,4 +91,25 @@ export class LMDproSDK {
       body: JSON.stringify({ jsonrpc: "2.0", id, method, params }),
     });
   }
+
+  notebooklmStudio(title: string, sources: Array<{ title?: string; content: string }>, persist = true) {
+    return this.request<Record<string, unknown>>("/v1/notebooklm/studio", {
+      method: "POST",
+      body: JSON.stringify({ title, sources, persist }),
+    });
+  }
+
+  notebooklmAsk(question: string, sources: Array<{ title?: string; content: string }>) {
+    return this.request<Record<string, unknown>>("/v1/notebooklm/ask", {
+      method: "POST",
+      body: JSON.stringify({ question, sources }),
+    });
+  }
+
+  videoStoryboard(title: string, sourceText: string, targetSeconds = 45) {
+    return this.request<Record<string, unknown>>("/v1/video/storyboard", {
+      method: "POST",
+      body: JSON.stringify({ title, source_text: sourceText, target_seconds: targetSeconds }),
+    });
+  }
 }
