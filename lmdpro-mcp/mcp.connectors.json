@@ -11,6 +11,10 @@
         "GITHUB_TOKEN": "${GITHUB_TOKEN}"
       }
     },
+    "google-colab": {
+      "url": "https://colaboratory.googleapis.com/mcp",
+      "transport": "streamable-http"
+    },
     "postgres": {
       "command": "npx",
       "args": ["-y", "@modelcontextprotocol/server-postgres", "${DATABASE_URL}"]
