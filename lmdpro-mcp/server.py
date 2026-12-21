@@ -21,6 +21,7 @@ from lmdpro_engine.database import OpenSourceDatabase
 from lmdpro_engine.deep_crawler import OPEN_LMS_PRESETS, run_autonomous_lms_research
 from lmdpro_engine.notebooklm_studio import ask_notebook, generate_notebooklm_studio
 from lmdpro_engine.odoo_connector import OdooELearningConnector
+from lmdpro_engine.sandbox import execute_python_sandboxed, sandbox_status
 from lmdpro_engine.video_explainer import generate_video_storyboard, render_explainer_mp4
 from lmdpro_engine.pedagogy import (
     analyze_source_material,
@@ -393,6 +394,31 @@ class LMDproMCPServer:
                     router=self.router,
                 ),
                 output_mp4_path=args["output_mp4"],
+            ),
+        )
+        # Hardened Isolated Sandbox Server Tools
+        self.register_tool(
+            name="sandbox_status",
+            description="Inspect LMDpro's isolated execution sandbox policy, allowed stdlib modules, resource caps, and remote container status.",
+            input_schema={"type": "object", "properties": {}},
+            handler=lambda _args: sandbox_status(),
+        )
+        self.register_tool(
+            name="sandbox_execute_python",
+            description="Execute untrusted Python code inside LMDpro's AST-checked, secret-free, resource-limited isolated sandbox subprocess.",
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "code": {"type": "string"},
+                    "timeout_sec": {"type": "number", "default": 5.0},
+                    "memory_mb": {"type": "integer", "default": 128},
+                },
+                "required": ["code"],
+            },
+            handler=lambda args: execute_python_sandboxed(
+                code=args.get("code", ""),
+                timeout_sec=float(args.get("timeout_sec", 5.0)),
+                memory_mb=int(args.get("memory_mb", 128)),
             ),
         )
 

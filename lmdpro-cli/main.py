@@ -97,6 +97,10 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_vid.add_argument("--text", "-t")
     p_vid.add_argument("--out", default="exports/lmdpro_explainer.mp4")
     p_vid.add_argument("--seconds", type=int, default=30)
+    sub.add_parser("sandbox-status", help="Inspect isolated sandbox policy and limits")
+    p_sbx = sub.add_parser("sandbox-run", help="Run Python code inside the hardened isolated sandbox")
+    p_sbx.add_argument("--code", "-c", required=True)
+    p_sbx.add_argument("--timeout", type=float, default=5.0)
 
     args = parser.parse_args(argv)
     client = LMDproClient(api_key=args.api_key, base_url=args.api_url)
@@ -176,6 +180,14 @@ def main(argv: Optional[list[str]] = None) -> int:
         sb = generate_video_storyboard(args.title, content, target_seconds=args.seconds, router=client.router)
         vtt = args.out.rsplit(".", 1)[0] + ".vtt"
         print(json.dumps(render_explainer_mp4(sb, output_mp4_path=args.out, vtt_output_path=vtt), indent=2))
+        return 0
+    if args.command == "sandbox-status":
+        from lmdpro_engine.sandbox import sandbox_status
+        print(json.dumps(sandbox_status(), indent=2))
+        return 0
+    if args.command == "sandbox-run":
+        from lmdpro_engine.sandbox import execute_python_sandboxed
+        print(json.dumps(execute_python_sandboxed(args.code, timeout_sec=args.timeout), indent=2))
         return 0
     return 1
 

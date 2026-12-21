@@ -601,6 +601,42 @@ app.post("/api/video/storyboard", async (req, res) => {
   }
 });
 
+// ================= ISOLATED SANDBOX SERVER PROXY (LMDpro-2.3.2) ================= //
+app.get("/api/sandbox/status", (_req, res) => {
+  res.json({
+    status: "ok",
+    sandboxServerUrl: process.env.SANDBOX_SERVER_URL || null,
+    configured: Boolean(process.env.SANDBOX_SERVER_URL),
+    isolationProfile: "docker read_only + cap_drop:ALL + no-new-privileges + pids_limit:64 + AST policy",
+  });
+});
+
+app.post("/api/sandbox/execute", async (req, res) => {
+  const remote = (process.env.SANDBOX_SERVER_URL || "").replace(/\/+$/, "");
+  if (!remote) {
+    return res.status(503).json({
+      error: "SANDBOX_SERVER_URL is not configured. Start the isolated lmdpro-sandbox container via docker compose.",
+    });
+  }
+  try {
+    const { code, timeoutSec = 5, memoryMb = 128 } = req.body || {};
+    if (!code || typeof code !== "string") {
+      return res.status(400).json({ error: "Field 'code' (string) is required." });
+    }
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (process.env.SANDBOX_TOKEN) headers.Authorization = `Bearer ${process.env.SANDBOX_TOKEN}`;
+    const resp = await fetch(`${remote}/execute`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ code, timeout_sec: timeoutSec, memory_mb: memoryMb }),
+    });
+    const data = await resp.json();
+    return res.status(resp.status).json(data);
+  } catch (err: any) {
+    return res.status(502).json({ error: err?.message || "Failed to reach isolated sandbox server." });
+  }
+});
+
 // ================= DEVELOPER API KEYS & SCOPED TOKENS (LMDpro-2.3.2) ================= //
 app.get("/api/dev/keys", (_req, res) => {
   res.json({

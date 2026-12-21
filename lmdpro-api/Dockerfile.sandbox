@@ -1,0 +1,21 @@
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
+
+# Minimal isolated user with zero secrets and no extra system tools
+RUN useradd --create-home --uid 10002 --shell /usr/sbin/nologin sandbox
+
+WORKDIR /sandbox
+COPY lmdpro_engine/__init__.py ./lmdpro_engine/__init__.py
+COPY lmdpro_engine/sandbox.py ./lmdpro_engine/sandbox.py
+COPY sandbox_server/app.py ./sandbox_server/app.py
+
+RUN pip install --no-cache-dir "fastapi>=0.115" "pydantic>=2.7" "uvicorn>=0.30" && \
+    chown -R sandbox:sandbox /sandbox
+
+USER sandbox
+EXPOSE 8090
+
+CMD ["uvicorn", "sandbox_server.app:app", "--host", "0.0.0.0", "--port", "8090"]

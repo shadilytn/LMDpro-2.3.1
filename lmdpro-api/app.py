@@ -19,6 +19,7 @@ from lmdpro_engine.database import OpenSourceDatabase
 from lmdpro_engine.deep_crawler import OPEN_LMS_PRESETS, run_autonomous_lms_research
 from lmdpro_engine.notebooklm_studio import ask_notebook, generate_notebooklm_studio
 from lmdpro_engine.odoo_connector import OdooELearningConnector
+from lmdpro_engine.sandbox import execute_python_sandboxed, sandbox_status
 from lmdpro_engine.video_explainer import generate_video_storyboard, render_explainer_mp4
 from lmdpro_engine.pedagogy import (
     analyze_source_material,
@@ -122,6 +123,12 @@ class VideoStoryboardRequest(BaseModel):
 
 class VideoRenderRequest(VideoStoryboardRequest):
     output_mp4: str = Field("exports/explainer.mp4", min_length=5)
+
+
+class SandboxExecuteRequest(BaseModel):
+    code: str = Field(..., min_length=1, max_length=16_384)
+    timeout_sec: float = Field(5.0, ge=0.5, le=15.0)
+    memory_mb: int = Field(128, ge=32, le=512)
 
 
 @app.get("/health")
@@ -281,6 +288,32 @@ def api_video_render(req: VideoRenderRequest) -> Dict[str, Any]:
     sb = generate_video_storyboard(req.title, req.source_text, target_seconds=req.target_seconds, router=router)
     vtt_path = req.output_mp4.rsplit(".", 1)[0] + ".vtt"
     return render_explainer_mp4(sb, output_mp4_path=req.output_mp4, vtt_output_path=vtt_path)
+
+
+@app.get("/v1/sandbox/status")
+def api_sandbox_status() -> Dict[str, Any]:
+    return sandbox_status()
+
+
+@app.post("/v1/sandbox/execute")
+def api_sandbox_execute(req: SandboxExecuteRequest) -> Dict[str, Any]:
+    import os
+    import httpx
+    remote = os.getenv("SANDBOX_SERVER_URL", "").rstrip("/")
+    if remote:
+        headers = {"Content-Type": "application/json"}
+        tok = os.getenv("SANDBOX_TOKEN", "")
+        if tok:
+            headers["Authorization"] = f"Bearer {tok}"
+        with httpx.Client(timeout=req.timeout_sec + 5.0) as client:
+            resp = client.post(
+                f"{remote}/execute",
+                json={"code": req.code, "timeout_sec": req.timeout_sec, "memory_mb": req.memory_mb},
+                headers=headers,
+            )
+            resp.raise_for_status()
+            return resp.json()
+    return execute_python_sandboxed(code=req.code, timeout_sec=req.timeout_sec, memory_mb=req.memory_mb)
 
 
 @app.post("/mcp")

@@ -1,0 +1,21 @@
+[Unit]
+Description=LMDpro Open-Source API, MCP-HTTP & eLearning Engine
+After=network.target
+
+[Service]
+Type=simple
+User=lmdpro
+Group=lmdpro
+WorkingDirectory=/opt/lmdpro-mcp
+EnvironmentFile=/opt/lmdpro-mcp/.env
+ExecStart=/opt/lmdpro-mcp/.venv/bin/uvicorn api.app:app --host 127.0.0.1 --port 8080 --workers 2
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/lmdpro-mcp/data /opt/lmdpro-mcp/exports
+
+[Install]
+WantedBy=multi-user.target

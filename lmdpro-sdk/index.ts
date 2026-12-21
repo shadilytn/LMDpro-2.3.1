@@ -112,4 +112,15 @@ export class LMDproSDK {
       body: JSON.stringify({ title, source_text: sourceText, target_seconds: targetSeconds }),
     });
   }
+
+  sandboxStatus() {
+    return this.request<Record<string, unknown>>("/v1/sandbox/status");
+  }
+
+  sandboxExecute(code: string, timeoutSec = 5, memoryMb = 128) {
+    return this.request<Record<string, unknown>>("/v1/sandbox/execute", {
+      method: "POST",
+      body: JSON.stringify({ code, timeout_sec: timeoutSec, memory_mb: memoryMb }),
+    });
+  }
 }

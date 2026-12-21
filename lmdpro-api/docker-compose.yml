@@ -1,8 +1,84 @@
 services:
-  lmdpro-api:
-    build: .
-    ports:
-      - "8080:8080"
-    env_file:
-      - ../.env
+  postgres:
+    image: postgres:16-alpine
     restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-lmdpro}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_in_env}
+      POSTGRES_DB: ${POSTGRES_DB:-lmdpro}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-lmdpro} -d ${POSTGRES_DB:-lmdpro}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  lmdpro-sandbox:
+    build:
+      context: .
+      dockerfile: Dockerfile.sandbox
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,noexec,nosuid,nodev
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 256m
+    cpus: 0.50
+    environment:
+      SANDBOX_TOKEN: ${SANDBOX_TOKEN:-}
+    networks:
+      - internal
+
+  lmdpro-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      lmdpro-sandbox:
+        condition: service_started
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql://lmdpro:change_me_in_env@postgres:5432/lmdpro}
+      SANDBOX_SERVER_URL: http://lmdpro-sandbox:8090
+      SANDBOX_TOKEN: ${SANDBOX_TOKEN:-}
+    volumes:
+      - exports:/app/exports
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - internal
+      - edge
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on:
+      - lmdpro-api
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/lmdpro.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      - edge
+
+networks:
+  internal:
+    internal: true
+  edge:
+
+volumes:
+  pgdata:
+  exports:

@@ -26,4 +26,4 @@ lmdpro = "cli.main:main"
 lmdpro-mcp = "mcp_server.server:LMDproMCPServer"
 
 [tool.setuptools.packages.find]
-include = ["lmdpro_engine*", "mcp_server*", "cli*", "sdk*", "api*"]
+include = ["lmdpro_engine*", "mcp_server*", "cli*", "sdk*", "api*", "sandbox_server*"]

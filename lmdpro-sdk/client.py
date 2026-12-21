@@ -180,3 +180,18 @@ class LMDproClient:
         if self.base_url:
             return self._post("/v1/video/storyboard", {"title": title, "source_text": source_text, "target_seconds": target_seconds})
         return generate_video_storyboard(title, source_text, target_seconds=target_seconds, router=self.router)
+
+    def sandbox_status(self) -> Dict[str, Any]:
+        from lmdpro_engine.sandbox import sandbox_status
+        if self.base_url:
+            with httpx.Client(timeout=self.timeout) as client:
+                r = client.get(f"{self.base_url}/v1/sandbox/status", headers=self._headers())
+                r.raise_for_status()
+                return r.json()
+        return sandbox_status()
+
+    def sandbox_execute(self, code: str, timeout_sec: float = 5.0, memory_mb: int = 128) -> Dict[str, Any]:
+        from lmdpro_engine.sandbox import execute_python_sandboxed
+        if self.base_url:
+            return self._post("/v1/sandbox/execute", {"code": code, "timeout_sec": timeout_sec, "memory_mb": memory_mb})
+        return execute_python_sandboxed(code, timeout_sec=timeout_sec, memory_mb=memory_mb)
