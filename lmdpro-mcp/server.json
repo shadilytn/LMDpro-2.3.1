@@ -1,0 +1,20 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-07-09/server.schema.json",
+  "name": "io.github.shadilytn/lmdpro-mcp",
+  "description": "Open-source MCP server for LMDpro: tiered Levels 1–5 curricula, Bloom assessments, Mermaid explainers, skills.sh loader, SQLite/PostgreSQL read-only DB, Odoo 19 sync, GitHub, Fetch, and free agentic AI routing.",
+  "repository": {
+    "url": "https://github.com/shadilytn/lmdpro-mcp",
+    "source": "github"
+  },
+  "version": "2.5.0",
+  "packages": [
+    {
+      "registry_type": "pypi",
+      "identifier": "lmdpro-mcp",
+      "version": "2.5.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

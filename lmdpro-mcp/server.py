@@ -11,6 +11,14 @@ import sys
 from typing import Any, Callable, Dict, List, Optional
 
 from lmdpro_engine import __version__
+from lmdpro_engine.connectors import (
+    connector_registry_status,
+    fetch_web_markdown,
+    inspect_github_repo,
+    list_public_drive_folder,
+)
+from lmdpro_engine.database import OpenSourceDatabase
+from lmdpro_engine.deep_crawler import OPEN_LMS_PRESETS, run_autonomous_lms_research
 from lmdpro_engine.odoo_connector import OdooELearningConnector
 from lmdpro_engine.pedagogy import (
     analyze_source_material,
@@ -29,9 +37,10 @@ class LMDproMCPServer:
 
     PROTOCOL_VERSION = "2024-11-05"
 
-    def __init__(self, router: Optional[FreeAgenticAIRouter] = None):
+    def __init__(self, router: Optional[FreeAgenticAIRouter] = None, db: Optional[OpenSourceDatabase] = None):
         self.router = router or FreeAgenticAIRouter()
         self.odoo = OdooELearningConnector()
+        self.db = db or OpenSourceDatabase()
         self.tools: Dict[str, Dict[str, Any]] = {}
         self._register_default_tools()
 
@@ -196,6 +205,111 @@ class LMDproMCPServer:
                 else {"error": "Odoo connector not configured. Set ODOO_URL and ODOO_API_KEY."}
             ),
         )
+        # Open-Source Database (SQLite / PostgreSQL) & mcpservers.org Connectors
+        self.register_tool(
+            name="db_stats",
+            description="Inspect the live open-source database (SQLite or PostgreSQL via DATABASE_URL): tables, course count, slides indexed, skills, and agent runs.",
+            input_schema={"type": "object", "properties": {}},
+            handler=lambda _args: {"status": "success", **self.db.stats()},
+        )
+        self.register_tool(
+            name="db_list_courses",
+            description="List indexed courses directly from the open-source database.",
+            input_schema={
+                "type": "object",
+                "properties": {"limit": {"type": "integer", "default": 25}, "offset": {"type": "integer", "default": 0}},
+            },
+            handler=lambda args: {
+                "status": "success",
+                "backend": self.db.backend,
+                "courses": self.db.list_courses(limit=int(args.get("limit", 25)), offset=int(args.get("offset", 0))),
+            },
+        )
+        self.register_tool(
+            name="db_search_courses",
+            description="Search indexed courses in the open-source database by keyword.",
+            input_schema={
+                "type": "object",
+                "properties": {"query": {"type": "string"}, "limit": {"type": "integer", "default": 20}},
+                "required": ["query"],
+            },
+            handler=lambda args: {
+                "status": "success",
+                "backend": self.db.backend,
+                "results": self.db.search_courses(args.get("query", ""), limit=int(args.get("limit", 20))),
+            },
+        )
+        self.register_tool(
+            name="db_query_readonly",
+            description="Run a strictly read-only SELECT/WITH SQL query against the open-source database (mcpservers.org safety standard).",
+            input_schema={
+                "type": "object",
+                "properties": {"sql": {"type": "string"}, "limit": {"type": "integer", "default": 50}},
+                "required": ["sql"],
+            },
+            handler=lambda args: {"status": "success", **self.db.read_only_query(args.get("sql", ""), limit=int(args.get("limit", 50)))},
+        )
+        self.register_tool(
+            name="connector_status",
+            description="Inspect all mcpservers.org-aligned connectors (Database, Odoo 19, GitHub, Web Fetch, Google Drive, Free Agentic AI).",
+            input_schema={"type": "object", "properties": {}},
+            handler=lambda _args: connector_registry_status(self.db.stats(), self.odoo.configured, self.router.available_providers()),
+        )
+        self.register_tool(
+            name="github_repo_info",
+            description="Inspect a GitHub repository's metadata, default branch, language, topics, and latest push timestamp.",
+            input_schema={
+                "type": "object",
+                "properties": {"owner_repo": {"type": "string", "description": "Format: owner/repo"}},
+                "required": ["owner_repo"],
+            },
+            handler=lambda args: {"status": "success", "repo": inspect_github_repo(args.get("owner_repo", ""))},
+        )
+        self.register_tool(
+            name="fetch_web_page",
+            description="Fetch a public URL and extract clean, token-efficient Markdown/text for educational ingestion.",
+            input_schema={
+                "type": "object",
+                "properties": {"url": {"type": "string"}, "max_chars": {"type": "integer", "default": 6000}},
+                "required": ["url"],
+            },
+            handler=lambda args: {"status": "success", **fetch_web_markdown(args.get("url", ""), max_chars=int(args.get("max_chars", 6000)))},
+        )
+        self.register_tool(
+            name="drive_list_folder",
+            description="List files and subfolders inside a public Google Drive folder.",
+            input_schema={
+                "type": "object",
+                "properties": {"folder_id": {"type": "string"}},
+                "required": ["folder_id"],
+            },
+            handler=lambda args: {"status": "success", **list_public_drive_folder(args.get("folder_id", ""))},
+        )
+        self.register_tool(
+            name="lms_preset_catalog",
+            description="Return the default open-data preset of 20 LMS platforms (Moodle, Chamilo, Open edX, Totara Learn, Canvas, Forma, Effectus, ILIAS, OpenOLAT, Opigno, .LRN, ATutor, Edu-Sharing, LatitudeLearning, eFront, NexusComply, SolutionOLAT, Opentute, Percolate, Sakai).",
+            input_schema={"type": "object", "properties": {}},
+            handler=lambda _args: {"status": "success", "count": len(OPEN_LMS_PRESETS), "presets": OPEN_LMS_PRESETS},
+        )
+        self.register_tool(
+            name="autonomous_deep_research",
+            description="Autonomously deep-crawl/index the 20 preset open-source LMS ecosystems (plus optional custom URLs), run Bloom & AI analysis, persist to SQLite/PostgreSQL DB, and synthesize tiered Learning Paths.",
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "live_crawl": {"type": "boolean", "default": False},
+                    "limit": {"type": "integer", "default": 20},
+                    "extra_urls": {"type": "array", "items": {"type": "string"}},
+                },
+            },
+            handler=lambda args: run_autonomous_lms_research(
+                db=self.db,
+                router=self.router,
+                live_crawl=bool(args.get("live_crawl", False)),
+                limit=int(args.get("limit", 20)),
+                extra_urls=args.get("extra_urls"),
+            ),
+        )
 
     def execute_tool(self, tool_name: str, args: Dict[str, Any]) -> str:
         if tool_name not in self.tools:
@@ -220,7 +334,7 @@ class LMDproMCPServer:
                 "result": {
                     "protocolVersion": self.PROTOCOL_VERSION,
                     "capabilities": {"tools": {}, "resources": {}, "prompts": {}},
-                    "serverInfo": {"name": "lmdpro-elearning-mcp", "version": __version__},
+                    "serverInfo": {"name": "lmdpro-mcp", "version": __version__},
                 },
             }
 

@@ -13,7 +13,7 @@ Full-stack TypeScript/React 19/Express platform powering LMDpro's adaptive learn
   - `GET /api/skills` — `skills.sh` registry metadata & install commands
   - `GET /api/standards/frameworks` — pedagogical alignment & Levels 1–5 tier specs
 - **Updated `/api/health`** — reports `hasAnyFreeProvider` and active `providers[]` list alongside `hasGeminiKey`.
-- **Companion Open-Source MCP / CLI / SDK / Python API:** [shadilytn/lmdpro-elearning-mcp](https://github.com/shadilytn/lmdpro-elearning-mcp)
+- **Companion Open-Source MCP / CLI / SDK / Python API:** [shadilytn/lmdpro-mcp](https://github.com/shadilytn/lmdpro-mcp)
 
 ## Quickstart
 
@@ -28,5 +28,5 @@ npm run build          # production Vite + server bundle
 ## Install LMDpro Agent Skills (`skills.sh`)
 
 ```bash
-npx skills add shadilytn/lmdpro-elearning-mcp
+npx skills add shadilytn/lmdpro-mcp
 ```

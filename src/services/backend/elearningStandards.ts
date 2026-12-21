@@ -91,27 +91,27 @@ export const LMDPRO_SKILLS_REGISTRY = [
   {
     name: "elearning-designer",
     description: "Generate academic-grade courses, Bloom-aligned evaluations, Mermaid diagrams, and explainers.",
-    installCommand: "npx skills add shadilytn/lmdpro-elearning-mcp --skill elearning-designer",
+    installCommand: "npx skills add shadilytn/lmdpro-mcp --skill elearning-designer",
   },
   {
     name: "curriculum-architect",
     description: "Structure Levels 1–5 tiered curricula with prerequisites, XP, badges, labs, and capstones.",
-    installCommand: "npx skills add shadilytn/lmdpro-elearning-mcp --skill curriculum-architect",
+    installCommand: "npx skills add shadilytn/lmdpro-mcp --skill curriculum-architect",
   },
   {
     name: "assessment-builder",
     description: "Build Bloom's-Taxonomy mapped MCQs, scenario checks, mastery thresholds, and 3-tier rubrics.",
-    installCommand: "npx skills add shadilytn/lmdpro-elearning-mcp --skill assessment-builder",
+    installCommand: "npx skills add shadilytn/lmdpro-mcp --skill assessment-builder",
   },
   {
     name: "agentic-tutor-automation",
     description: "Orchestrate free multi-provider agentic AI APIs (Groq, Gemini, OpenRouter, Cloudflare, Ollama).",
-    installCommand: "npx skills add shadilytn/lmdpro-elearning-mcp --skill agentic-tutor-automation",
+    installCommand: "npx skills add shadilytn/lmdpro-mcp --skill agentic-tutor-automation",
   },
   {
     name: "odoo-elearning-sync",
     description: "Sync tiered academic modules, metadata, and Arabic RTL content to Odoo 19 Website Slides.",
-    installCommand: "npx skills add shadilytn/lmdpro-elearning-mcp --skill odoo-elearning-sync",
+    installCommand: "npx skills add shadilytn/lmdpro-mcp --skill odoo-elearning-sync",
   },
 ];
 

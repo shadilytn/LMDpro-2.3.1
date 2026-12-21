@@ -9,6 +9,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from lmdpro_engine import __version__
+from lmdpro_engine.connectors import (
+    connector_registry_status,
+    fetch_web_markdown,
+    inspect_github_repo,
+)
+from lmdpro_engine.database import OpenSourceDatabase
+from lmdpro_engine.deep_crawler import OPEN_LMS_PRESETS, run_autonomous_lms_research
 from lmdpro_engine.odoo_connector import OdooELearningConnector
 from lmdpro_engine.pedagogy import (
     analyze_source_material,
@@ -39,7 +46,8 @@ app.add_middleware(
 )
 
 router = FreeAgenticAIRouter()
-mcp_server = LMDproMCPServer(router=router)
+db = OpenSourceDatabase()
+mcp_server = LMDproMCPServer(router=router, db=db)
 odoo_connector = OdooELearningConnector()
 
 
@@ -76,13 +84,31 @@ class AutomateRequest(BaseModel):
     goal: str = "Build a complete tiered course package"
 
 
+class QueryRequest(BaseModel):
+    sql: str = Field(..., min_length=6)
+    limit: int = Field(50, ge=1, le=200)
+
+
+class FetchRequest(BaseModel):
+    url: str = Field(..., min_length=8)
+    max_chars: int = Field(6000, ge=200, le=20000)
+
+
+class DeepResearchRequest(BaseModel):
+    live_crawl: bool = False
+    limit: int = Field(20, ge=1, le=20)
+    extra_urls: Optional[List[str]] = None
+
+
 @app.get("/health")
 def health() -> Dict[str, Any]:
+    db_stats = db.stats()
     return {
         "status": "ok",
-        "service": "lmdpro-elearning-api",
+        "service": "lmdpro-api",
         "version": __version__,
         "providers": router.available_providers(),
+        "database": db_stats,
         "odoo_configured": odoo_connector.configured,
         "mcp_tools": len(mcp_server.tools),
         "skills_count": len(list_skills()),
@@ -150,6 +176,60 @@ def api_odoo_courses(published_only: bool = True) -> Dict[str, Any]:
             detail="Odoo connector not configured. Set ODOO_URL and ODOO_API_KEY.",
         )
     return {"status": "success", "courses": odoo_connector.list_courses(published_only=published_only)}
+
+
+@app.get("/v1/db/stats")
+def api_db_stats() -> Dict[str, Any]:
+    return {"status": "success", **db.stats()}
+
+
+@app.get("/v1/db/courses")
+def api_db_courses(limit: int = 100, offset: int = 0) -> Dict[str, Any]:
+    return {"status": "success", "backend": db.backend, "courses": db.list_courses(limit=limit, offset=offset)}
+
+
+@app.get("/v1/db/search")
+def api_db_search(q: str, limit: int = 25) -> Dict[str, Any]:
+    return {"status": "success", "backend": db.backend, "results": db.search_courses(q, limit=limit)}
+
+
+@app.post("/v1/db/query")
+def api_db_query(req: QueryRequest) -> Dict[str, Any]:
+    try:
+        return {"status": "success", **db.read_only_query(req.sql, limit=req.limit)}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/v1/connectors")
+def api_connectors() -> Dict[str, Any]:
+    return connector_registry_status(db.stats(), odoo_connector.configured, router.available_providers())
+
+
+@app.get("/v1/connectors/github/{owner}/{repo}")
+def api_github_repo(owner: str, repo: str) -> Dict[str, Any]:
+    return {"status": "success", "repo": inspect_github_repo(f"{owner}/{repo}")}
+
+
+@app.post("/v1/connectors/fetch")
+def api_fetch_url(req: FetchRequest) -> Dict[str, Any]:
+    return {"status": "success", **fetch_web_markdown(req.url, max_chars=req.max_chars)}
+
+
+@app.get("/v1/lms/presets")
+def api_lms_presets() -> Dict[str, Any]:
+    return {"status": "success", "count": len(OPEN_LMS_PRESETS), "presets": OPEN_LMS_PRESETS}
+
+
+@app.post("/v1/research/deep-crawl")
+def api_deep_research(req: DeepResearchRequest) -> Dict[str, Any]:
+    return run_autonomous_lms_research(
+        db=db,
+        router=router,
+        live_crawl=req.live_crawl,
+        limit=req.limit,
+        extra_urls=req.extra_urls,
+    )
 
 
 @app.post("/mcp")

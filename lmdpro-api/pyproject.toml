@@ -3,9 +3,9 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "lmdpro-elearning-mcp"
-version = "2.4.0"
-description = "Open-source MCP server, CLI, Python SDK, FastAPI REST API, skills.sh library, and free multi-provider agentic AI eLearning engine."
+name = "lmdpro-mcp"
+version = "2.5.0"
+description = "Open-source MCP server (lmdpro-mcp), CLI (lmdpro-cli), SDK (lmdpro-sdk), FastAPI REST API (lmdpro-api), skills.sh library, open-source SQLite/PostgreSQL database, and mcpservers.org connectors."
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.10"
@@ -17,6 +17,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+postgres = ["psycopg[binary]>=3.2"]
 dev = ["pytest>=8.0"]
 
 [project.scripts]

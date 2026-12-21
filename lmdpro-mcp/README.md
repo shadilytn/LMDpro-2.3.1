@@ -1,4 +1,4 @@
-# LMDpro-MCP
+# lmdpro-mcp
 
 Standards-compliant Model Context Protocol (MCP) JSON-RPC 2.0 server for LMDpro.
 
@@ -9,7 +9,7 @@ Standards-compliant Model Context Protocol (MCP) JSON-RPC 2.0 server for LMDpro.
   "mcpServers": {
     "lmdpro-elearning": {
       "command": "python3",
-      "args": ["LMDpro-MCP/server.py"],
+      "args": ["lmdpro-mcp/server.py"],
       "env": {
         "OPENROUTER_API_KEY": "${OPENROUTER_API_KEY}",
         "ODOO_URL": "https://lmdpro.odoo.com",

@@ -1,4 +1,4 @@
-# LMDpro-SDK
+# lmdpro-sdk
 
 Typed Python SDK supporting local embedded mode, remote REST API mode, and Odoo 19 JSON-2 sync.
 

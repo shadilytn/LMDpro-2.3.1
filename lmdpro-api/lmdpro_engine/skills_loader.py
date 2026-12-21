@@ -44,7 +44,7 @@ def list_skills(skills_dir: Optional[Path] = None) -> List[Dict[str, Any]]:
                 "description": meta.get("description", ""),
                 "directory": skill_file.parent.name,
                 "path": str(skill_file),
-                "install_hint": f"npx skills add shadilytn/lmdpro-elearning-mcp --skill {meta.get('name', skill_file.parent.name)}",
+                "install_hint": f"npx skills add shadilytn/lmdpro-mcp --skill {meta.get('name', skill_file.parent.name)}",
             }
         )
     return found

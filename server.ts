@@ -27,6 +27,7 @@ import {
   verifyDeveloperApiKey,
   type DevTokenScope,
 } from "./src/services/backend/apiKeyManager";
+import { OPEN_LMS_ECOSYSTEM } from "./src/data/openLmsEcosystem";
 
 dotenv.config();
 
@@ -526,6 +527,14 @@ app.get("/api/standards/frameworks", (_req, res) => {
     status: "ok",
     academicTiers: ACADEMIC_TIERS,
     benchmarkPlatforms: BENCHMARK_PLATFORMS,
+  });
+});
+
+app.get("/api/lms/presets", (_req, res) => {
+  res.json({
+    status: "ok",
+    count: OPEN_LMS_ECOSYSTEM.length,
+    platforms: OPEN_LMS_ECOSYSTEM,
   });
 });
 

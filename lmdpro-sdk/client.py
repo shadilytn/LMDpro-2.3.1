@@ -7,6 +7,7 @@ from typing import Any, Dict, List, Optional
 
 import httpx
 
+from lmdpro_engine.database import OpenSourceDatabase
 from lmdpro_engine.odoo_connector import OdooELearningConnector
 from lmdpro_engine.pedagogy import (
     analyze_source_material,
@@ -36,6 +37,7 @@ class LMDproClient:
         self.timeout = timeout
         self.router = FreeAgenticAIRouter(timeout=timeout)
         self.odoo = OdooELearningConnector(odoo_url=odoo_url, api_key=odoo_api_key, timeout=timeout)
+        self.db = OpenSourceDatabase()
 
     def _headers(self) -> Dict[str, str]:
         headers = {"Content-Type": "application/json"}
@@ -131,6 +133,25 @@ class LMDproClient:
             "providers": self.router.available_providers(),
             "odoo_configured": self.odoo.configured,
         }
+
+    def db_stats(self) -> Dict[str, Any]:
+        return self.db.stats()
+
+    def db_courses(self, limit: int = 100, offset: int = 0) -> List[Dict[str, Any]]:
+        return self.db.list_courses(limit=limit, offset=offset)
+
+    def db_search(self, query: str, limit: int = 25) -> List[Dict[str, Any]]:
+        return self.db.search_courses(query, limit=limit)
+
+    def db_query(self, sql: str, limit: int = 50) -> Dict[str, Any]:
+        return self.db.read_only_query(sql, limit=limit)
+
+    def sync_odoo_to_db(self) -> Dict[str, Any]:
+        courses = self.odoo.list_courses(published_only=False, limit=200)
+        n_courses = self.db.upsert_courses(courses)
+        n_skills = self.db.upsert_skills(self.list_skills())
+        self.db.log_agent_run("sync_odoo_to_db", "odoo_19", "ok", {"courses": n_courses, "skills": n_skills})
+        return {"status": "ok", "courses_synced": n_courses, "skills_synced": n_skills, "backend": self.db.backend}
 
     def create_course_asset(self, raw_markdown: str, output_format: str = "assessment") -> Dict[str, Any]:
         """Backward-compatible helper from v1 SDK."""

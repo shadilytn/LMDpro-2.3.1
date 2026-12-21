@@ -77,6 +77,15 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_odoo = sub.add_parser("odoo-list", help="List courses from a configured Odoo 19 instance")
     p_odoo.add_argument("--all", action="store_true", help="Include unpublished courses")
 
+    sub.add_parser("db-stats", help="Show live open-source database stats (SQLite / PostgreSQL)")
+    sub.add_parser("db-sync", help="Sync live Odoo 19 courses & skills.sh skills into the open-source database")
+    p_dbs = sub.add_parser("db-search", help="Search courses stored in the open-source database")
+    p_dbs.add_argument("--query", "-q", required=True)
+    sub.add_parser("connectors", help="Inspect all mcpservers.org-aligned connectors")
+    p_res = sub.add_parser("research-lms", help="Autonomously index & research the 20 preset open-source LMS platforms")
+    p_res.add_argument("--live", action="store_true", help="Attempt live HTTP crawl of each preset homepage")
+    p_res.add_argument("--limit", type=int, default=20)
+
     args = parser.parse_args(argv)
     client = LMDproClient(api_key=args.api_key, base_url=args.api_url)
 
@@ -122,6 +131,23 @@ def main(argv: Optional[list[str]] = None) -> int:
         return 0
     if args.command == "odoo-list":
         print(json.dumps(client.odoo.list_courses(published_only=not args.all), indent=2, ensure_ascii=False))
+        return 0
+    if args.command == "db-stats":
+        print(json.dumps(client.db_stats(), indent=2))
+        return 0
+    if args.command == "db-sync":
+        print(json.dumps(client.sync_odoo_to_db(), indent=2))
+        return 0
+    if args.command == "db-search":
+        print(json.dumps(client.db_search(args.query), indent=2, ensure_ascii=False))
+        return 0
+    if args.command == "connectors":
+        from lmdpro_engine.connectors import connector_registry_status
+        print(json.dumps(connector_registry_status(client.db_stats(), client.odoo.configured, client.router.available_providers()), indent=2))
+        return 0
+    if args.command == "research-lms":
+        from lmdpro_engine.deep_crawler import run_autonomous_lms_research
+        print(json.dumps(run_autonomous_lms_research(db=client.db, router=client.router, live_crawl=args.live, limit=args.limit), indent=2, ensure_ascii=False))
         return 0
     return 1
 
