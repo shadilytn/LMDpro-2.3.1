@@ -10,6 +10,16 @@ import { eq } from "drizzle-orm";
 import { getFallbackEducationalMaterials } from "./src/shared/educationalMaterialsGenerator";
 import { verifyAcademicClaimsWithGrounding } from "./src/services/groundingMiddleware";
 import { apiTelemetry } from "./src/services/apiTelemetryService";
+import {
+  generateWithFreeAgenticRouter,
+  getFreeProviderStatuses,
+} from "./src/services/backend/freeAgenticRouter";
+import {
+  ACADEMIC_TIERS,
+  BENCHMARK_PLATFORMS,
+  LMDPRO_SKILLS_REGISTRY,
+  buildDeterministicCoursePackage,
+} from "./src/services/backend/elearningStandards";
 
 dotenv.config();
 
@@ -400,13 +410,115 @@ app.get("/sitemap.xml", (req, res) => {
 
 // Healthcheck
 app.get("/api/health", (req, res) => {
+  const providers = getFreeProviderStatuses();
+  const hasAnyFreeProvider = providers.some((p) => p.configured);
   res.json({
     status: "ok",
     hasGeminiKey: Boolean(
       process.env.GEMINI_API_KEY &&
       process.env.GEMINI_API_KEY !== "MY_GEMINI_API_KEY",
     ),
+    hasAnyFreeProvider,
+    providers,
     timestamp: new Date().toISOString(),
+  });
+});
+
+// ================= FREE MULTI-PROVIDER AGENTIC AI, SKILLS.SH & STANDARDS API ================= //
+app.get("/api/agentic/providers", (_req, res) => {
+  const providers = getFreeProviderStatuses();
+  res.json({
+    status: "ok",
+    order: process.env.LMDPRO_AI_ORDER || "groq,gemini,openrouter,cloudflare,ollama",
+    hasAnyConfigured: providers.some((p) => p.configured),
+    providers,
+  });
+});
+
+app.post("/api/agentic/generate", async (req, res) => {
+  try {
+    const { prompt, systemInstruction, jsonMode, preferredProvider } = req.body || {};
+    if (!prompt || typeof prompt !== "string") {
+      return res.status(400).json({ error: "Field 'prompt' (string) is required." });
+    }
+    const result = await generateWithFreeAgenticRouter({
+      prompt,
+      systemInstruction,
+      jsonMode: Boolean(jsonMode),
+      preferredProvider,
+    });
+    res.locals.telemetryModel = `${result.provider}:${result.model}`;
+    return res.json(result);
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || "Agentic generation failed" });
+  }
+});
+
+app.post("/api/agentic/automate-course", async (req, res) => {
+  try {
+    const { topic, major = "AI & Data Science", sourceText = "", preferredProvider } = req.body || {};
+    const seed = (topic || sourceText || "").toString().trim();
+    if (!seed) {
+      return res.status(400).json({ error: "Provide 'topic' or 'sourceText'." });
+    }
+
+    const aiPrompt = [
+      "Design a Levels 1-5 tiered academic eLearning track inspired by Coursera, edX, Microsoft Learn, and Google Cloud Skills Boost.",
+      `Topic: ${seed.slice(0, 2500)}`,
+      `Major: ${major}`,
+      "Return ONLY JSON with keys: title, major, totalXp, totalEstimatedHours, modules (array of {tier, levelLabel, title, xpReward, badgeTitle, estimatedHours, masteryThresholdPercent, assessmentType}), mermaidDiagram.",
+    ].join("\n\n");
+
+    const routed = await generateWithFreeAgenticRouter({
+      prompt: aiPrompt,
+      systemInstruction: "You are an academic curriculum architect. Respond with strict JSON only.",
+      jsonMode: true,
+      preferredProvider,
+    });
+
+    if (routed.success) {
+      try {
+        const cleaned = routed.text.replace(/```(?:json)?/gi, "").replace(/```/g, "").trim();
+        const parsed = JSON.parse(cleaned);
+        if (parsed && Array.isArray(parsed.modules) && parsed.modules.length > 0) {
+          res.locals.telemetryModel = `${routed.provider}:${routed.model}`;
+          return res.json({
+            status: "success",
+            generationMode: "agentic_ai",
+            provider: routed.provider,
+            model: routed.model,
+            ...parsed,
+          });
+        }
+      } catch {
+        // Fall through cleanly to deterministic academic package
+      }
+    }
+
+    return res.json({
+      ...buildDeterministicCoursePackage(seed.slice(0, 80), major),
+      provider: routed.provider,
+      model: routed.model,
+    });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || "Course automation failed" });
+  }
+});
+
+app.get("/api/skills", (_req, res) => {
+  res.json({
+    status: "ok",
+    registry: "skills.sh",
+    installAll: "npx skills add shadilytn/lmdpro-elearning-mcp",
+    skills: LMDPRO_SKILLS_REGISTRY,
+  });
+});
+
+app.get("/api/standards/frameworks", (_req, res) => {
+  res.json({
+    status: "ok",
+    academicTiers: ACADEMIC_TIERS,
+    benchmarkPlatforms: BENCHMARK_PLATFORMS,
   });
 });
 

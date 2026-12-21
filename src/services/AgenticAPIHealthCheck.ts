@@ -74,9 +74,9 @@ export class AgenticAPIHealthCheck {
         message = `API returned status ${res.status}`;
       } else {
         const data = await res.json();
-        if (!data.hasGeminiKey) {
+        if (!data.hasGeminiKey && !data.hasAnyFreeProvider) {
           status = 'degraded';
-          message = 'API online but Gemini Key missing';
+          message = 'API online in offline fallback mode (no free AI provider key configured)';
         } else if (firestoreStatus === 'offline') {
           status = 'degraded';
           message = 'API online but Firestore unreachable (Offline mode)';
