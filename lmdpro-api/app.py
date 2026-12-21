@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 
 from lmdpro_engine import __version__
 from lmdpro_engine.blog_engine import export_blog_catalog_from_db
+from lmdpro_engine.colab_connector import colab_status, generate_colab_notebook
 from lmdpro_engine.connectors import (
     connector_registry_status,
     fetch_web_markdown,
@@ -129,6 +130,12 @@ class SandboxExecuteRequest(BaseModel):
     code: str = Field(..., min_length=1, max_length=16_384)
     timeout_sec: float = Field(5.0, ge=0.5, le=15.0)
     memory_mb: int = Field(128, ge=32, le=512)
+
+
+class ColabNotebookRequest(BaseModel):
+    title: str = Field(..., min_length=1)
+    source_text: str = Field(..., min_length=1)
+    output_path: Optional[str] = None
 
 
 @app.get("/health")
@@ -314,6 +321,16 @@ def api_sandbox_execute(req: SandboxExecuteRequest) -> Dict[str, Any]:
             resp.raise_for_status()
             return resp.json()
     return execute_python_sandboxed(code=req.code, timeout_sec=req.timeout_sec, memory_mb=req.memory_mb)
+
+
+@app.get("/v1/colab/status")
+def api_colab_status() -> Dict[str, Any]:
+    return colab_status()
+
+
+@app.post("/v1/colab/notebook")
+def api_colab_notebook(req: ColabNotebookRequest) -> Dict[str, Any]:
+    return generate_colab_notebook(req.title, req.source_text, output_path=req.output_path, router=router)
 
 
 @app.post("/mcp")

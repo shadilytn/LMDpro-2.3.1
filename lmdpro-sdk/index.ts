@@ -123,4 +123,15 @@ export class LMDproSDK {
       body: JSON.stringify({ code, timeout_sec: timeoutSec, memory_mb: memoryMb }),
     });
   }
+
+  colabStatus() {
+    return this.request<Record<string, unknown>>("/v1/colab/status");
+  }
+
+  colabNotebook(title: string, sourceText: string, outputPath?: string) {
+    return this.request<Record<string, unknown>>("/v1/colab/notebook", {
+      method: "POST",
+      body: JSON.stringify({ title, source_text: sourceText, output_path: outputPath }),
+    });
+  }
 }

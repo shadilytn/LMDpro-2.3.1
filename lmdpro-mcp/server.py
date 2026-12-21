@@ -11,6 +11,7 @@ import sys
 from typing import Any, Callable, Dict, List, Optional
 
 from lmdpro_engine import __version__
+from lmdpro_engine.colab_connector import colab_status, generate_colab_notebook
 from lmdpro_engine.connectors import (
     connector_registry_status,
     fetch_web_markdown,
@@ -419,6 +420,32 @@ class LMDproMCPServer:
                 code=args.get("code", ""),
                 timeout_sec=float(args.get("timeout_sec", 5.0)),
                 memory_mb=int(args.get("memory_mb", 128)),
+            ),
+        )
+        # Google Colab CLI / MCP / API Integration Tools
+        self.register_tool(
+            name="colab_status",
+            description="Inspect Google Colab integration readiness, GPU hint, and Open-in-Colab base URL.",
+            input_schema={"type": "object", "properties": {}},
+            handler=lambda _args: colab_status(),
+        )
+        self.register_tool(
+            name="colab_generate_notebook",
+            description="Generate a valid Jupyter/Google Colab (.ipynb, nbformat 4.5) interactive lab notebook with concept cells, Gradient Descent explorer, and self-check assertions.",
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "title": {"type": "string"},
+                    "source_text": {"type": "string"},
+                    "output_path": {"type": "string"},
+                },
+                "required": ["title", "source_text"],
+            },
+            handler=lambda args: generate_colab_notebook(
+                title=args.get("title", "LMDpro Colab Lab"),
+                source_text=args.get("source_text", ""),
+                output_path=args.get("output_path"),
+                router=self.router,
             ),
         )
 

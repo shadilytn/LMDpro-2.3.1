@@ -101,6 +101,12 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_sbx = sub.add_parser("sandbox-run", help="Run Python code inside the hardened isolated sandbox")
     p_sbx.add_argument("--code", "-c", required=True)
     p_sbx.add_argument("--timeout", type=float, default=5.0)
+    sub.add_parser("colab-status", help="Inspect Google Colab integration readiness & badge URL")
+    p_col = sub.add_parser("colab-notebook", help="Generate a runnable Google Colab .ipynb interactive lab")
+    p_col.add_argument("--title", required=True)
+    p_col.add_argument("--file", "-f")
+    p_col.add_argument("--text", "-t")
+    p_col.add_argument("--out", default="exports/colab/lmdpro_ai_agents_lab.ipynb")
 
     args = parser.parse_args(argv)
     client = LMDproClient(api_key=args.api_key, base_url=args.api_url)
@@ -188,6 +194,17 @@ def main(argv: Optional[list[str]] = None) -> int:
     if args.command == "sandbox-run":
         from lmdpro_engine.sandbox import execute_python_sandboxed
         print(json.dumps(execute_python_sandboxed(args.code, timeout_sec=args.timeout), indent=2))
+        return 0
+    if args.command == "colab-status":
+        from lmdpro_engine.colab_connector import colab_status
+        print(json.dumps(colab_status(), indent=2))
+        return 0
+    if args.command == "colab-notebook":
+        from lmdpro_engine.colab_connector import generate_colab_notebook
+        content = _read_source(args.file, args.text)
+        res = generate_colab_notebook(args.title, content, github_path=args.out, output_path=args.out, router=client.router)
+        res.pop("notebook", None)
+        print(json.dumps(res, indent=2))
         return 0
     return 1
 

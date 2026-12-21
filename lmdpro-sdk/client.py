@@ -195,3 +195,18 @@ class LMDproClient:
         if self.base_url:
             return self._post("/v1/sandbox/execute", {"code": code, "timeout_sec": timeout_sec, "memory_mb": memory_mb})
         return execute_python_sandboxed(code, timeout_sec=timeout_sec, memory_mb=memory_mb)
+
+    def colab_status(self) -> Dict[str, Any]:
+        from lmdpro_engine.colab_connector import colab_status
+        if self.base_url:
+            with httpx.Client(timeout=self.timeout) as client:
+                r = client.get(f"{self.base_url}/v1/colab/status", headers=self._headers())
+                r.raise_for_status()
+                return r.json()
+        return colab_status()
+
+    def colab_notebook(self, title: str, source_text: str, output_path: Optional[str] = None) -> Dict[str, Any]:
+        from lmdpro_engine.colab_connector import generate_colab_notebook
+        if self.base_url:
+            return self._post("/v1/colab/notebook", {"title": title, "source_text": source_text, "output_path": output_path})
+        return generate_colab_notebook(title, source_text, output_path=output_path, router=self.router)

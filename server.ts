@@ -637,6 +637,30 @@ app.post("/api/sandbox/execute", async (req, res) => {
   }
 });
 
+// ================= GOOGLE COLAB NOTEBOOK GENERATOR API (LMDpro-2.3.2) ================= //
+app.post("/api/colab/notebook", (req, res) => {
+  const { title = "LMDpro Interactive Lab", sourceText = "" } = req.body || {};
+  const colabUrl = "https://colab.research.google.com/github/shadilytn/lmdpro-mcp/blob/main/exports/colab/lmdpro_ai_agents_lab.ipynb";
+  return res.json({
+    status: "success",
+    title,
+    nbformat: "4.5",
+    openInColabUrl: colabUrl,
+    notebook: {
+      nbformat: 4,
+      nbformat_minor: 5,
+      metadata: {
+        kernelspec: { display_name: "Python 3", language: "python", name: "python3" },
+        colab: { name: `${String(title).replace(/[^A-Za-z0-9_-]+/g, "_").slice(0, 48)}.ipynb`, provenance: [] },
+      },
+      cells: [
+        { cell_type: "markdown", metadata: {}, source: [`# ${title}\n\n`, `[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](${colabUrl})\n\n`, `${sourceText.slice(0, 500)}\n`] },
+        { cell_type: "code", execution_count: null, metadata: {}, outputs: [], source: ["import math\n", "print('LMDpro Colab Lab Ready:', round(math.sqrt(256), 1))\n"] },
+      ],
+    },
+  });
+});
+
 // ================= DEVELOPER API KEYS & SCOPED TOKENS (LMDpro-2.3.2) ================= //
 app.get("/api/dev/keys", (_req, res) => {
   res.json({
